@@ -486,7 +486,10 @@ fn unpack(wire: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 pub(crate) fn over_a_socket() -> (File, Wire) {
     let (ours, theirs) = UnixStream::pair().unwrap();
-    ours.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    // Only a hang guard: every read here waits for bytes the instrument
+    // has already been made to write.
+    ours.set_read_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
     let wire = Wire {
         wire: ours,
         pending: Vec::new(),
@@ -546,9 +549,8 @@ impl Wire {
     /// assumed, because a stream that had slipped by a byte would otherwise
     /// be read as lamps at control numbers no button has.
     pub(crate) fn panel_becomes(&mut self, want: Lamplight) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
         let mut buf = [0u8; 64];
-        while self.panel != want && Instant::now() < deadline {
+        while self.panel != want {
             match self.wire.read(&mut buf) {
                 // The one error that is not the wire going: a signal landed
                 // in the wait, and what it interrupted is still coming.

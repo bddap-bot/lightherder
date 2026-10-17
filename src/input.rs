@@ -180,7 +180,7 @@ impl Source {
 mod ffmpeg {
     use std::io::Read;
     use std::process::{Child, Command, Stdio};
-    use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
+    use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
     use std::time::Duration;
 
     use super::{frame_bytes, Input, Next};
@@ -190,7 +190,10 @@ mod ffmpeg {
     /// a slow disk, so this is generous; it only has to be shorter than a
     /// performer's patience, since an ffmpeg that dies says so at once and
     /// does not wait it out.
-    pub(super) const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
+    ///
+    /// A minute under test, where it is only a hang guard.
+    pub(super) const FIRST_FRAME_TIMEOUT: Duration =
+        Duration::from_secs(if cfg!(test) { 60 } else { 10 });
 
     /// The circuit two frame buffers travel round: full ones coming up from the
     /// reader, spent ones going back down to it. No third buffer is ever
@@ -312,7 +315,14 @@ mod ffmpeg {
                 .expect("just built")
                 .full
                 .recv_timeout(FIRST_FRAME_TIMEOUT)
-                .map_err(|e| format!("{input}: no frame ({e}); ffmpeg's own error is above"))?;
+                .map_err(|e| match e {
+                    RecvTimeoutError::Disconnected => {
+                        format!("{input}: ffmpeg ended without a frame; its own error is above")
+                    }
+                    RecvTimeoutError::Timeout => {
+                        format!("{input}: no frame within {FIRST_FRAME_TIMEOUT:?}")
+                    }
+                })?;
             Ok((feed, first))
         }
 
@@ -823,10 +833,6 @@ mod tests {
         if !have_ffmpeg() {
             return;
         }
-        // The startup contract, and the "at once" is half of it: ffmpeg
-        // cannot open this and exits, which closes the channel, so the wait
-        // ends there instead of running out the ten-second timeout.
-        let began = std::time::Instant::now();
         let Err(why) = open(
             &Input::Capture {
                 format: "v4l2".into(),
@@ -837,10 +843,6 @@ mod tests {
             panic!("a device that is not there opened")
         };
         assert!(why.contains("no-such-camera"), "{why}");
-        assert!(
-            began.elapsed() < FIRST_FRAME_TIMEOUT / 2,
-            "{:?}",
-            began.elapsed()
-        );
+        assert!(why.contains("ffmpeg ended without a frame"), "{why}");
     }
 }

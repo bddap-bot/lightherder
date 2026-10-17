@@ -1987,7 +1987,6 @@ mod tests {
         let mut pipe = plug(&node);
         pipe.write_all(&[0xB0, 0x01, 0x7F, 0x01]).unwrap();
         pipe.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(50));
         pipe.write_all(&[0x00, 0x01, 0x40]).unwrap();
         pipe.flush().unwrap();
 
@@ -2006,12 +2005,10 @@ mod tests {
 
         drop(pipe);
         std::fs::remove_file(&node).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while midi.port.is_some() && Instant::now() < deadline {
+        until(|| {
             drain(&mut midi, &params);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        assert!(midi.port.is_none(), "the surface never went away");
+            midi.port.is_none()
+        });
 
         let mut pipe = plug(&node);
         pipe.write_all(&[0xB0, 62, 127]).unwrap();
@@ -2021,11 +2018,14 @@ mod tests {
             [Action::Clear],
             "the surface did not come back"
         );
-        pipe.write_all(&[0xB0, 0x02, 0x7F]).unwrap();
+        // The fader stood at 64 before the unplug, so a position that
+        // survived it would turn the knob here; the clear after it, released
+        // and pressed again, is what says everything before it has been read.
+        pipe.write_all(&[0xB0, 0x01, 0x7F, 62, 0, 62, 127]).unwrap();
         pipe.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(
-            drain(&mut midi, &params).is_empty(),
+        assert_eq!(
+            wait_for(&mut midi, &params),
+            [Action::Clear],
             "the old position survived the unplug"
         );
         drop(pipe);
@@ -2081,14 +2081,22 @@ mod tests {
     }
 
     fn wait_for(midi: &mut Midi, params: &Params) -> Vec<Action> {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < deadline {
-            let acted = drain(midi, params);
-            if !acted.is_empty() {
-                return acted;
-            }
+        let mut acted = Vec::new();
+        until(|| {
+            acted = drain(midi, params);
+            !acted.is_empty()
+        });
+        acted
+    }
+
+    /// The minute is only a hang guard: the reader is a thread and the
+    /// rescan a second, so there is nothing to block on, and a loaded host
+    /// may take its time.
+    fn until(mut done: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !done() {
+            assert!(Instant::now() < deadline, "still waiting after a minute");
             std::thread::sleep(Duration::from_millis(10));
         }
-        Vec::new()
     }
 }
