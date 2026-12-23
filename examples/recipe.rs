@@ -2,11 +2,9 @@
 //! it lands on.
 //!
 //! A recipe here is the same control sequence a hand plays on the
-//! nanoKONTROL2, one control to a line, so what this renders and what the
-//! prose in `recipes/README.md` tells a performer to do are the same
-//! sequence read twice. It opens no window and no surface: the rig is
-//! stepped from the same [`Feedback`] the display drives and the frame is
-//! written by the same [`Capture`] the marker-set button uses.
+//! nanoKONTROL2, one control to a line. It opens no window and no surface: the
+//! rig is stepped from the same [`Feedback`] the display drives and the frame
+//! is written by the same [`Capture`] the marker-set button uses.
 //!
 //! ```text
 //! cargo run --release --example recipe -- recipes/single-spiral.txt ours.png
@@ -268,7 +266,7 @@ fn main() -> Result<(), String> {
 }
 
 /// Where the eight routing levers and the two shafts stand when the recipe
-/// ends, and the front panel of every monitor a knob was turned on: the
+/// ends, and the front panel of every monitor off its default: the
 /// rig-state a written recipe lands on, in the form a reader can check against
 /// the code.
 fn state(board: &Board) -> String {

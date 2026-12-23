@@ -4,7 +4,7 @@
 //!
 //! Two kinds of control, because a surface has two kinds of thing on it. A
 //! fader or a rotary names a [`Knob`] and turns it by how far it has moved,
-//! never to where it stands — the README says why. A button sends that it
+//! never to where it stands. A button sends that it
 //! was pushed, so it names an [`Action`].
 
 use std::time::Duration;
@@ -22,9 +22,8 @@ use alsa::{Host, Link, Out};
 use web_midi::{Host, Link, Out};
 
 /// Matched, case-insensitively, against what the host calls each device —
-/// a sound card's line in ALSA's list, a MIDI port's name on a page: the
-/// first that contains it is the surface. A substring because the name
-/// carries the driver, the bus or the port as well.
+/// a sound card's line in ALSA's list, a MIDI port's name on a page. A
+/// substring because the name carries the driver, the bus or the port as well.
 pub(crate) const DEVICE: &str = "nanoKONTROL";
 
 fn names_the_surface(name: &str) -> bool {
@@ -43,8 +42,7 @@ const RESCAN: Duration = Duration::from_secs(1);
 /// nor a slow release can cross it twice.
 const PUSHED: u8 = 64;
 
-/// One control change, and the whole of the MIDI a control surface sends that
-/// this instrument reads. The channel nibble is not kept: every channel is
+/// One control change. The channel nibble is not kept: every channel is
 /// listened to, so there is nowhere for it to be read, and a field written and
 /// never read is a filter somebody will later think exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -219,8 +217,7 @@ pub(crate) fn spot(cc: u8) -> Option<Spot> {
 
 /// Which of the three select rows a kind of node is on. Solo selects because
 /// that is what a hand off a mixer reaches for it to do; the other two rows
-/// follow it downward in the order the light travels — the cameras that film
-/// the glass, the glass, then what arrives from outside.
+/// follow it downward.
 #[cfg(test)]
 pub(crate) const fn row_of(node: Node) -> u8 {
     match node {
@@ -230,16 +227,15 @@ pub(crate) const fn row_of(node: Node) -> u8 {
     }
 }
 
-/// The three select rows, each exactly as wide as its kind of node — the
-/// buttons past a kind's count are dead — then the transport strip and the
-/// rows' tails. The tape row's left half is the reset ladder, in the order
-/// of how much it takes back: rewind puts the last knob turned back, stop
-/// puts the whole panel back. Cycle shows and hides the overlay that
-/// explains all of the above — the one button whose job survives not
-/// knowing what any button does. Marker set takes a still of the display,
-/// and record records it for as long as a hand stays on it. The track pair
-/// is the focused camera's zoom lens, wider and longer: every rotary is
-/// taken, and a lens is a knob, so each press turns it a step.
+/// The three select rows, each exactly as wide as its kind of node, then the
+/// transport strip and the rows' tails. The tape row's left half is the reset
+/// ladder, in the order of how much it takes back: rewind puts the last knob
+/// turned back, stop puts the whole panel back. Cycle shows and hides the
+/// overlay that explains all of the above — the one button whose job survives
+/// not knowing what any button does. Marker set takes a still of the display,
+/// and record records it for as long as a hand stays on it. The track pair is
+/// the focused camera's zoom lens, wider and longer: every rotary is taken,
+/// and a lens is a knob, so each press turns it a step.
 pub(crate) const BUTTONS: [Button; 34] = [
     button(S_ROW, Action::Focus(Node::Camera, 0)),
     button(S_ROW + 1, Action::Focus(Node::Camera, 1)),
@@ -313,7 +309,7 @@ enum Message {
 }
 
 /// The longest system exclusive frame worth keeping. A scene dump is 402
-/// bytes and nothing else is asked for, so this is where a frame that has
+/// bytes and nothing longer is asked for, so this is where a frame that has
 /// lost its end — a cable pulled mid-message — stops growing.
 const SYSEX_MAX: usize = 512;
 
@@ -494,8 +490,7 @@ pub struct Midi {
     host: Host,
     port: Option<Port>,
     /// Where each control was last seen, by control number rather than by
-    /// binding: a page turn puts another knob under the same fader, and the
-    /// fader has not moved.
+    /// binding.
     standing: [Option<u8>; 128],
     /// What a whole-number knob has been turned by and not yet paid, within
     /// half a step either way.
@@ -509,7 +504,7 @@ pub struct Midi {
     held: [bool; 128],
     next_scan: Instant,
     /// The last thing that went wrong looking for the surface, so a device
-    /// that is there and will not open is said once rather than sixty times a
+    /// that is there and will not open is said once rather than once a
     /// second — and a *different* failure is still said.
     complaint: Option<String>,
 }
@@ -653,9 +648,9 @@ impl Midi {
         }));
     }
 
-    /// Light the panel for `focus`: the select button of the camera the
-    /// rotaries turn and of the monitor the faders turn, every button a
-    /// finger is on, and the button holding each latched mode that is on.
+    /// Light the panel for `focus`: the select buttons of its camera,
+    /// monitor and switcher, every button a finger is on, and the button
+    /// holding each latched mode that is on.
     ///
     /// The held ones are not decoration. Taking the surface's LED mode takes
     /// every button's light at once — see [`crate::lamps`] — so a button that
@@ -746,9 +741,6 @@ impl Midi {
 
     /// What one control change does to the panel as it stands, if anything.
     pub fn action_for(&mut self, message: ControlChange, params: &Params) -> Option<Action> {
-        // Where the control is, whatever it is bound to: a fader moved while
-        // its page is hidden has still moved, and the knob it turns on the
-        // other page must not be charged for that when the page comes back.
         let from = self.standing[usize::from(message.control)].replace(message.value);
         if message.control == PRECISION {
             self.precision = Precision::at(f32::from(message.value) / 127.0);
@@ -813,8 +805,7 @@ mod alsa {
     /// Where ALSA puts its character devices.
     const DEV_SND: &str = "/dev/snd";
 
-    /// The one file that says which card is which. `/dev/snd` names a card by
-    /// number and nothing else, so a surface cannot be recognised without it.
+    /// Says which card is which: the device nodes are named by number.
     const CARDS: &str = "/proc/asound/cards";
 
     /// Where ALSA is looked for. Constant in the instrument; fields so that

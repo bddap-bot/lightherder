@@ -5,7 +5,7 @@ use crate::params::{Knob, Node};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
-    /// Turn a knob by this much, in the knob's own units. A delta and not a
+    /// Turn a knob by this much. A delta and not a
     /// position, so where a fader stands is the surface's business and not
     /// the instrument's.
     Turn(Knob, f32),
@@ -19,9 +19,8 @@ pub enum Action {
     Reset,
     /// Put the last knob that moved back where the instrument starts it, and
     /// nothing else.
-    /// Named by having been turned rather than by a control of its own: the
-    /// instrument has a panel of them and no display to point at one with,
-    /// and the knob a hand wants back is the knob that hand was just on.
+    /// Named by having been turned rather than by a control of its own:
+    /// the knob a hand wants back is the knob that hand was just on.
     ResetLastKnob,
     /// Blank every monitor, so the loops restart from the seed alone.
     Clear,
@@ -63,7 +62,7 @@ pub enum Action {
 
 /// Which way a control is moving. Only the ones a hand *holds* have two
 /// edges — every other binding on the panel is a press and nothing else,
-/// which is why this rides on the one action that reads it rather than
+/// which is why this rides on the actions that read it rather than
 /// beside every action that does not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edge {

@@ -24,11 +24,10 @@
     {
       "paths": [
         "**/*.md",
-        ".gitignore",
-        "LICENSE-*"
+        ".gitignore"
       ],
       "tests": [],
-      "why": "prose and licenses \u2014 nothing executes them"
+      "why": "prose \u2014 nothing executes it"
     },
     {
       "paths": [
@@ -79,7 +78,7 @@
         "nix-shell --run 'cargo test'",
         "scripts/recipes check"
       ],
-      "why": "one crate, one suite, and the recipe frames re-rendered: the committed composites are what this crate draws, so a shader or knob change that moves a picture lands with the frames and the README's verdicts re-done, not two commits later. The WGSL rides the same rule because nothing parses it until a pipeline is built, which only the GPU tests in tests/ do \u2014 a shader typo is a runtime error, so `cargo build` alone would pass it. `cargo test` needs no --test-threads: the suite shares one wgpu device precisely so parallel tests cannot fight over device creation"
+      "why": "one crate, one suite, and the recipe frames re-rendered: the committed composites are what this crate draws, so a shader or knob change that moves a picture lands with the frames and the README's verdicts re-done, not two commits later. The WGSL rides the same rule because nothing parses it until the GPU tests run \u2014 a shader typo is a runtime error, so `cargo build` alone would pass it. `cargo test` needs no --test-threads: each test binary shares one wgpu device precisely so parallel tests cannot fight over device creation"
     }
   ]
 }

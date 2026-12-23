@@ -13,8 +13,8 @@ pub fn instrument() -> Params {
 ///
 /// Only the indices the side reads: a camera knob is one value per camera
 /// however many monitors there are, so walking whole focuses and dropping
-/// the ones a knob does not distinguish would be the same checks and five
-/// times the loop, once a frame. The rest stay at zero, since a knob on any
+/// the ones a knob does not distinguish would be the same checks and over
+/// ten times the loop, once a frame. The rest stay at zero, since a knob on any
 /// other side never reads them.
 fn focuses(side: Node) -> impl Iterator<Item = Focus> {
     let count = |node| match side == node {
@@ -132,7 +132,7 @@ mod tests {
         // the shares are a product of one factor per switcher, so the
         // verdicts' corners bound them all.
         //
-        // At every setting of the switchers, not only the one it starts on:
+        // Across the switchers' travel, not only where they start:
         // a crossfade is a fader, and a rig that blooms at the top of one is
         // a rig that blooms.
         let positions = [0.0, 0.25, 0.5, 0.9, 1.0];
@@ -179,8 +179,8 @@ mod tests {
         // A NaN inside a loop that feeds itself never leaves: the knobs clamp
         // with `clamp`, which passes NaN through, and Reset restores the same
         // initial. One of each kind of number the graph holds — a knob on a
-        // camera, on a monitor, on a switcher, and a splitter weight, which
-        // is the one that is not a knob and so the one case the rail walk in
+        // camera, on a monitor, on a switcher, and a gain and a splitter
+        // weight, which are not knobs and so are the cases the rail walk in
         // `params::a_knob_past_its_rail_is_refused_rather_than_snapped_later`
         // does not reach.
         let poison: &[fn(&mut Params)] = &[

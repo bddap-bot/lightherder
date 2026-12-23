@@ -3,15 +3,14 @@
 // camera's picture on its line; `fs_present` copies one monitor to a
 // viewport of the window.
 
-// One flattened edge of the graph: a camera's view of one source monitor,
-// scaled by everything between them. See feedback::Tap.
+// One flattened edge of the graph. See feedback::Tap.
 struct Tap {
     // Rows of the uv -> uv map from a texel being written to the texel the
     // camera saw there, the router output's mirror composed in. See
     // affine::sample_transform.
     row0: vec4<f32>,
     row1: vec4<f32>,
-    // rgb: splitter x gain, per channel. a: source layer.
+    // rgb: the tap's weight, per channel. a: source layer.
     weight: vec4<f32>,
 };
 

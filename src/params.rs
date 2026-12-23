@@ -9,8 +9,7 @@ use crate::rig::{Measure, Mount, Rig};
 /// signal meets them: chroma decode, video amplifier, phosphor.
 ///
 /// None of these is the loop gain wearing a hat. The gain is a per-channel
-/// multiply of the light coming *back*, and is what puts any chroma into a
-/// white seed's trail at all; these turn the chroma that is already there.
+/// multiply of the light coming *back*.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Colour {
     /// Phase of the chroma subcarrier, in radians. Turning it a little each
@@ -50,10 +49,7 @@ const DECODE: [[f64; 3]; 3] = [
     [0.2115, -0.5227, 0.3112],
 ];
 
-/// Its exact inverse, to more digits than anyone publishes. The published
-/// four-figure version is off by 1e-4, which sounds like nothing until it
-/// runs inside a loop that feeds itself: a hundred passes of it costs a fifth
-/// of the blue channel.
+/// Its exact inverse, to more digits than anyone publishes.
 const ENCODE: [[f64; 3]; 3] = [
     [1.0, 0.9560502263958943, 0.6207549413271234],
     [1.0, -0.27205234368892417, -0.6472057134551779],
@@ -71,8 +67,7 @@ const D65_MIRED: f64 = 1e6 / 6504.0;
 /// the glass shows, not linear light — then decoded. The locus does not
 /// pass through D65 itself — a daylight white sits a little above it — so
 /// this is the shift from the locus's own point at D65's temperature: at
-/// zero it is exactly zero, which keeps the neutral matrix exactly the
-/// identity.
+/// zero it is exactly zero, which keeps the neutral matrix the identity.
 fn white_shift(mired: f64) -> [f64; 2] {
     fn chroma(kelvin: f64) -> [f64; 2] {
         let t = kelvin;
@@ -151,7 +146,8 @@ impl Colour {
     /// ten-thousandth of the signal behind on a value near half scale, which
     /// is under half a step of the loop's half-float storage until it is not,
     /// and then the loop ratchets one step down per pass. Composed first, the
-    /// neutral case is exactly the identity and there is nothing to ratchet.
+    /// neutral case is the identity to within 1e-15 and there is nothing to
+    /// ratchet.
     pub fn chroma_matrix(&self) -> [[f32; 3]; 3] {
         let (sin, cos) = (self.hue as f64).sin_cos();
         let saturation = self.saturation as f64;
@@ -178,7 +174,7 @@ impl Colour {
 pub struct Camera {
     /// Per-channel gain applied to everything this camera sees: the loss down
     /// the cable and through the lens, which is what makes a loop settle
-    /// rather than run. The channels differ to colour the trails. Nothing on
+    /// rather than run. A's and B's channels differ to colour the trails. Nothing on
     /// the rig turns one, so nothing here does either.
     pub gain: [f32; 3],
     /// The beam splitter in front of the lens: how much of each monitor this
@@ -467,10 +463,7 @@ pub enum Knob {
 
 impl Limit {
     /// The two values a knob runs between. A phase runs -PI to PI, which is
-    /// one full turn and the only place that says so — [`wrap_pi`] brings a
-    /// value back into it and the control surface spans a fader across it,
-    /// and a second spelling of half a turn is a number the two could differ
-    /// on.
+    /// one full turn.
     pub const fn ends(self) -> (f32, f32) {
         match self {
             Limit::Clamp(low, high) | Limit::Ratio(low, high) => (low, high),
@@ -799,7 +792,7 @@ impl Params {
             Knob::KeyClip => &mut self.rig.keys[focus.switcher].clip,
             Knob::KeyGain => &mut self.rig.keys[focus.switcher].gain,
             Knob::Delay | Knob::Period | Knob::CutLength => {
-                unreachable!("nudge() rounds a count to whole steps")
+                unreachable!("set() rounds a count to whole steps")
             }
         })
     }
@@ -841,8 +834,7 @@ impl Params {
         }
     }
 
-    /// The focused nodes and every knob's value: the only readout the
-    /// instrument has.
+    /// The focused nodes and every knob's value.
     pub fn describe(&self, focus: Focus) -> String {
         let reads = |knob: Knob| knob.reads(self.knob(knob, focus));
         let unit = match self.rig.delays.get(focus.camera) {
@@ -1310,8 +1302,6 @@ mod tests {
 
     #[test]
     fn the_log_line_shows_every_knob() {
-        // The log line is the only readout the instrument has, so a knob
-        // missing from it is a knob that cannot be played.
         for knob in Knob::ALL {
             let mut params = p();
             let before = params.describe(Focus::default());
@@ -1584,8 +1574,6 @@ mod tests {
 
     #[test]
     fn resetting_a_knob_lands_it_on_its_identity_and_leaves_the_rest() {
-        // Channels apart, so a reset of one of them moves the mean and the
-        // rigid pair's exemption below is exercised rather than vacuous.
         let focus = Focus::default();
         for knob in Knob::ALL {
             let mut params = p();
@@ -1635,7 +1623,7 @@ mod tests {
     }
 
     #[test]
-    fn the_neutral_chroma_matrix_is_exactly_the_identity() {
+    fn the_neutral_chroma_matrix_is_the_identity() {
         // Nearly is not enough. The stage runs on every pass of a loop that
         // feeds itself, so a residual does not stay a residual.
         for (row, weights) in Colour::NEUTRAL.chroma_matrix().iter().enumerate() {
@@ -1650,11 +1638,11 @@ mod tests {
     }
 
     #[test]
-    fn the_chroma_matrix_holds_grey_and_luma_whatever_the_knobs_say() {
+    fn the_chroma_matrix_holds_grey_and_luma_at_any_hue_and_saturation() {
         // Grey has no chroma to turn, so every row sums to one; and the knobs
         // move light between the channels without changing how much there is,
-        // so luma survives them. Both hold for every setting, which is what
-        // makes hue a phase rather than a mixing knob.
+        // so luma survives them. Both hold at every hue and saturation, which
+        // is what makes hue a phase rather than a mixing knob.
         for colour in SOME_COLOURS {
             let m = colour.chroma_matrix();
             for row in m {
@@ -1772,10 +1760,8 @@ mod tests {
 
     #[test]
     fn the_reader_and_the_writer_of_a_knob_are_the_same_field() {
-        // `knob` matches the two dozen fields over again, next to the match
-        // `knob_mut` makes. Nothing but this stops one of them being pointed
-        // at the wrong number: a nudge that the reader does not see, or sees
-        // on another knob, is the whole failure.
+        // `knob` matches the fields over again, next to the match `knob_mut`
+        // makes.
         for knob in Knob::ALL {
             let mut params = crate::config::instrument();
             params.reach = 4;
@@ -1788,10 +1774,9 @@ mod tests {
                 .iter()
                 .map(|other| params.knob(*other, focus))
                 .collect();
-            // Away from whichever rail the default sits on — the key
-            // tolerance's off state is its top rail, so it only has room
-            // down. Inside the tightest knob's travel, so every knob can
-            // take it.
+            // Away from whichever rail the default sits on — the switcher
+            // starts at its top rail, so it only has room down. Inside the
+            // tightest knob's travel, so every knob can take it.
             const STEP: f32 = 0.002;
             let (_, high) = knob.limit(&params).ends();
             let step = if params.knob(knob, focus) >= high {
@@ -1832,8 +1817,7 @@ mod tests {
         params.set(Knob::Contrast, 99.0, focus);
         assert!((params.knob(Knob::Contrast, focus) - 4.0).abs() < 1e-6);
         // A phase comes back round instead — so the value asked for has to be
-        // past the turn, or nothing wraps and `set` could be writing the
-        // field straight rather than going through `nudge`.
+        // past the turn, or nothing wraps.
         params.set(Knob::Hue, 4.0, focus);
         let wrapped = 4.0 - std::f32::consts::TAU;
         assert!(
@@ -1873,15 +1857,11 @@ mod tests {
 
     #[test]
     fn a_knob_past_its_rail_is_refused_rather_than_snapped_later() {
-        // The bug one range per knob closes: a file loading at a value the
-        // first press would clamp away, leaving the instrument showing a
-        // state no control can put it back into. Over
-        // `Knob::ALL` rather than a list of the knobs that had the bug, so a
-        // knob added later is covered the day it joins it.
+        // Over `Knob::ALL`, so a knob added later is covered the day it joins
+        // it.
         for knob in Knob::ALL {
             // Camera 1 and monitor 2, and the whole line compared rather than
-            // hunted for the knob's name: this walk is the only thing left
-            // standing behind that message, and against a node named 1 and a
+            // hunted for the knob's name: against a node named 1 and a
             // node named 2 a knob reported against the wrong half of the
             // focus is caught by the number as well as by the word.
             let focus = Focus {

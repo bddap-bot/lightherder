@@ -129,9 +129,9 @@ fn attributes(_fullscreen: bool) -> Result<winit::window::WindowAttributes, Stri
 
 #[cfg(not(target_arch = "wasm32"))]
 fn attributes(fullscreen: bool) -> Result<winit::window::WindowAttributes, String> {
-    // Borderless rather than exclusive: the instrument renders at its own
-    // resolution and lets the compositor scale, so taking a video mode from
-    // the display would buy nothing.
+    // Borderless rather than exclusive: the present pass scales the monitors
+    // to the window, so taking a video mode from the display would buy
+    // nothing.
     Ok(Window::default_attributes()
         .with_title("lightherder")
         .with_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None))))
@@ -315,8 +315,7 @@ impl Live {
     /// monitor stepped from the bank the last pass left.
     ///
     /// It touches no surface, which is what lets several run to one present
-    /// — the display's grid is not the clock — and is also why the bench can
-    /// time exactly this work with no window at all.
+    /// — the display's grid is not the clock.
     fn pass(&mut self, gpu: &Gpu, params: &Params, source: &mut Source) {
         // Before the cameras read the bank, not after. Once a pass rather than
         // once a present, because a generator that keeps no time of its own —
@@ -380,14 +379,10 @@ impl App {
         event_loop.exit();
     }
 
-    /// The rig is untouched: the graph's shape is the launch configuration's
-    /// and nothing on the surface can move it, so the loops keep running and
-    /// only the knobs the next pass reads have moved.
+    /// The bank is untouched, so the loops keep running.
     fn reset(&mut self) {
         self.params = self.initial.clone();
         self.played = 0;
-        // The column the cut took was a column of the panel that is gone,
-        // and so was the knob "the last knob turned" names.
         self.cut = None;
         self.automation = Automation::default();
         self.tapping = false;
@@ -437,9 +432,7 @@ impl App {
     /// Point the knobs at another node. The one way `self.focus` moves.
     ///
     /// The select row invites a press on the node already under the knobs,
-    /// which moves nothing. The readout still prints —
-    /// on a one-node graph that press is the only way to ask what the knobs
-    /// are on, and the log line is the only place the answer appears.
+    /// which moves nothing. The readout still prints.
     fn refocus(&mut self, node: Node, index: usize) {
         // The index and not the value: two monitors may sit on the same hue,
         // and a rewind after a select between them owes the monitor the hand
@@ -460,14 +453,12 @@ impl App {
         log::info!("{}", self.params.describe(self.focus));
     }
 
-    /// One line a second on how the two clocks are going. The instrument is
-    /// deployed fullscreen on a display, so the log is the only place a
-    /// number can be read at all — and read together these two say which
-    /// thing is short. Passes under sixty is the machine or the graph: the
-    /// piece is playing slow. Presents under the passes is only the display
-    /// path, which is allowed to hand out fewer frames than the piece has —
-    /// that is what the clock being kept here rather than in the swapchain
-    /// is for (#16).
+    /// One line a second on how the two clocks are going. Read together these
+    /// two say which thing is short. Passes under sixty is the machine or the
+    /// graph: the piece is playing slow. Presents under the passes is only the
+    /// display path, which is allowed to hand out fewer frames than the piece
+    /// has — that is what the clock being kept here rather than in the
+    /// swapchain is for (#16).
     fn meter(&mut self, passes: u32, shown: bool) {
         self.passes += passes;
         self.presents += u32::from(shown);
@@ -493,7 +484,7 @@ impl App {
             // Not silent: the button did nothing, and the one place a
             // performer can find out why is the line the rest of the panel
             // reports on.
-            return log::info!("no knob has been turned yet");
+            return log::info!("no last knob to reset");
         };
         self.params.reset(knob, self.focus);
         self.automation.take_back(knob, self.focus);
@@ -508,9 +499,8 @@ impl App {
     /// One action off the control surface, which is the only place one comes
     /// from — so a binding cannot mean one thing here and another there.
     ///
-    /// Nothing it can do ends the run loop: the instrument is quit the way
-    /// any window is, by the window manager, and a slipped finger on a
-    /// control surface must not be able to.
+    /// Nothing it can do ends the run loop: a slipped finger on a control
+    /// surface must not be able to.
     fn act(&mut self, action: Action) {
         match action {
             Action::Turn(knob, delta) => {
@@ -948,7 +938,7 @@ mod tests {
                 Ok(gpu) => Some(gpu),
                 Err(why) => {
                     use std::io::Write;
-                    writeln!(std::io::stderr(), "skipping an app test: {why}").unwrap();
+                    writeln!(std::io::stderr(), "SKIPPED: {why}").unwrap();
                     None
                 }
             })
@@ -1154,8 +1144,6 @@ mod tests {
                 .panel_becomes(lamp(33) | lamp(48) | lamp(64) | lamp(71) | lamp(35)),
             "the cut button stayed lit after the finger left"
         );
-        // Help and solo are the two lamps whose state lives in the instrument
-        // rather than in the surface; this frame is where it crosses over.
         surface.press(46);
         surface.release(46);
         app.surface_frame();
@@ -1385,10 +1373,10 @@ mod tests {
 
     #[test]
     fn the_select_puts_the_focused_monitor_on_its_program_or_its_own_camera() {
-        // The other half of the routing state, and the only control that
-        // moves it. On Direct a monitor shows its own camera whatever the
-        // switchers say; on Program it shows the crossfade. The rotating
-        // monitor has neither, and the button is dead on it.
+        // The other half of the routing state. On Direct a monitor shows its
+        // own camera whatever the switchers say; on Program it shows the
+        // crossfade. The rotating monitor has neither, and the button is dead
+        // on it.
         let Some(mut app) = playing(config::instrument()) else {
             return;
         };

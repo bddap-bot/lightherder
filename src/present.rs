@@ -1,5 +1,5 @@
 //! Copying the monitors to whatever is watching them — a window, or a
-//! texture a test can read back. Several monitors share the target as a
+//! texture. Several monitors share the target as a
 //! grid of tiles, each letterboxed in its cell.
 
 use crate::feedback::Feedback;
@@ -113,7 +113,7 @@ impl Present {
     /// Draws each monitor into the largest centred rectangle of its grid
     /// cell that keeps the monitor's aspect ratio; the rest of the target
     /// stays black. Stretching instead would undo the aspect correction the
-    /// sampling transform and the seed spot both go to trouble to maintain.
+    /// sampling transform goes to trouble to maintain.
     ///
     /// A solo is one monitor on the whole target rather than the bank tiled
     /// across it, which is [`tiles`] and no bank for the dataflow to hang
@@ -268,7 +268,7 @@ mod tests {
             ]
         );
         // Every strip stays inside the tile: a line past its edge lands on
-        // the neighbour or outside the target, which wgpu refuses.
+        // the neighbour.
         for (x, y, w, h) in strips {
             assert!(x >= 10.0 && x + w <= 110.0 && y >= 20.0 && y + h <= 70.0);
         }
@@ -314,8 +314,8 @@ mod tests {
 
     #[test]
     fn a_solo_is_the_whole_tiling_with_one_tile() {
-        // The one test of the solo that needs no adapter: the two that watch
-        // the pixels both skip where there is no GPU, and a machine that
+        // The one test of the solo that needs no adapter: those that watch
+        // the pixels skip where there is no GPU, and a machine that
         // cannot open one still has to fail a solo that shows the wrong
         // monitor.
         assert_eq!(tiles(4, Some(2)).collect::<Vec<_>>(), vec![2]);

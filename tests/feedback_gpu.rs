@@ -26,16 +26,14 @@ use lightherder::rig::{
 const SPOT: [f32; 2] = [0.25, 0.0];
 const SPOT_RADIUS: f32 = 0.06;
 
-/// The rig's one loop, as this suite's shorthand: most of what it checks —
+/// The rig's one loop, as this suite's shorthand: much of what it checks —
 /// the colour stage, the framing, the seed — needs one loop and reads better
 /// without graph plumbing. [`graph`] turns it into the real thing.
 #[derive(Clone, Copy)]
 struct Single {
     framing: Framing,
     loop_gain: [f32; 3],
-    /// How far switcher D stands toward the seed: how much of the seed's
-    /// frame the monitor is handed each pass, and how much of the loop it
-    /// keeps. Zero is the loop alone.
+    /// How far switcher D stands toward the seed. Zero is the loop alone.
     seed: f32,
     colour: Colour,
 }
@@ -61,8 +59,8 @@ impl Default for Single {
 /// The rig with one clean loop on it: camera 3 watching monitor 3 and drawing
 /// to it through the switcher chain, every other camera blind. The chain
 /// above switcher D is wide open, so what monitor 3 shows is `seed` of the
-/// seed's frame and the rest of camera 3 — which is what makes this the least
-/// graph any of the stages below can be seen in.
+/// seed's frame and the rest of camera 3 where the key passes — which is what
+/// makes this the least graph any of the stages below can be seen in.
 fn graph(s: &Single) -> Params {
     let mut p = blank();
     p.rig.selects[2] = Select::Program;
@@ -163,10 +161,7 @@ impl Harness {
             readback,
             target_size,
         };
-        // The spot every test that needs a picture on the glass starts from,
-        // on the seed's layer where the switcher will find it. Written once
-        // and never again: the seed is a still upload, so how much of it
-        // reaches a monitor is the switchers' business and nothing else's.
+        // The spot, on the seed's layer where the switcher will find it.
         let frame = spot_frame(h.feedback.size());
         h.feedback.write_seed(h.queue, &frame);
         h
@@ -180,9 +175,7 @@ impl Harness {
     fn step(&mut self, params: &Single) {
         let params = graph(params);
         self.feedback.step(self.device, self.queue, &params);
-        // Soloed: the single loop is monitor 3 of five — the one the seed can
-        // reach — and every test built on this shorthand reads the whole
-        // target as that monitor.
+        // Soloed: the single loop is monitor 3 of five.
         self.present(Some(SEEDED));
     }
 
@@ -210,8 +203,7 @@ impl Harness {
         );
     }
 
-    /// The three channels where the seed lands, which is the one place the
-    /// colour tests look.
+    /// The three channels where the seed lands.
     fn spot(&self) -> [f32; 3] {
         let at = self.spot_uv();
         self.read().rgb_at(at[0], at[1])
@@ -394,7 +386,7 @@ fn graph_harness(monitor: (u32, u32), target: (u32, u32), params: &Params) -> Op
     }
 }
 
-/// The single loop, which is all most of this suite needs.
+/// The single loop.
 fn harness(monitor: (u32, u32), target: (u32, u32)) -> Option<Harness> {
     graph_harness(monitor, target, &graph(&Single::default()))
 }
@@ -427,7 +419,7 @@ fn frozen(params: Single) -> Single {
 const TINT: [f32; 3] = [1.0, 0.4, 0.1];
 
 /// Lights the seed at half brightness and tints it, leaving the spot at
-/// `(0.5, 0.2, 0.05)`. Half brightness on purpose: red then sits exactly on
+/// `(0.5, 0.2, 0.05)`. Half brightness on purpose: red then sits just under
 /// the contrast pivot, and a knob that moves light into a channel has
 /// somewhere to put it before the 8-bit target clips.
 fn tinted(h: &mut Harness) -> [f32; 3] {
@@ -838,8 +830,8 @@ fn zero_gain_ends_the_loop_in_one_pass() {
 
 #[test]
 fn the_seed_is_round_on_a_wide_monitor() {
-    // The only end-to-end check of the aspect correction: on a 2:1 monitor an
-    // uncorrected seed radius would be twice as wide as it is tall.
+    // On a 2:1 monitor an uncorrected seed radius would be twice as wide as it
+    // is tall.
     let Some(mut h) = harness((SIZE * 4, SIZE * 2), (SIZE * 4, SIZE * 2)) else {
         return;
     };
@@ -1000,7 +992,7 @@ fn a_window_of_the_wrong_shape_gets_bars_rather_than_a_stretch() {
 
 #[test]
 fn the_seed_sits_where_the_convention_says_it_does() {
-    // An oracle that does not ask blob_uv where the blob is: the spot lands a
+    // An oracle that does not ask spot_uv where the spot is: the spot lands a
     // quarter of the monitor's HEIGHT right of centre, which on a 2:1 monitor
     // is an eighth of its width.
     let Some(mut h) = harness((SIZE * 4, SIZE * 2), (SIZE * 4, SIZE * 2)) else {
@@ -1334,9 +1326,8 @@ fn a_router_output_flip_mirrors_what_the_monitor_is_handed() {
 #[test]
 fn a_beam_splitter_blends_two_monitors_into_one_camera() {
     // One camera looking through 50/50 splitter glass at two monitors,
-    // feeding a third. Light one of the pair alone: half its light arrives,
-    // which no row of the matrix could do — the blend happens in front of
-    // the lens.
+    // feeding a third. Light one of the pair alone: half its light arrives:
+    // the blend happens in front of the lens.
     let mut p = blank();
     p.cameras[0].look[SEEDED] = 0.5;
     p.cameras[0].look[1] = 0.5;
@@ -1362,7 +1353,7 @@ fn a_beam_splitter_blends_two_monitors_into_one_camera() {
 }
 
 #[test]
-fn a_structure_takes_half_of_the_other_through_the_cross_link() {
+fn a_structure_takes_a_quarter_of_the_other_through_the_cross_link() {
     // Switcher A a quarter open puts a quarter of camera B on both of
     // structure A's monitors. Camera B watches the seeded monitor and camera
     // A is blind, so what lands on structure A is exactly the light the
@@ -1434,9 +1425,8 @@ fn a_solo_puts_one_monitor_on_the_whole_target() {
 
 #[test]
 fn the_instrument_settles_without_clipping() {
-    // Same bar the single default is held to, per monitor: left running,
-    // every monitor of the instrument keeps an image — not flat white, not
-    // black.
+    // Left running, every monitor of the instrument keeps an image — not flat
+    // white, not black.
     {
         let name = "instrument";
         let p = lightherder::config::instrument();
@@ -1473,8 +1463,8 @@ fn the_instrument_settles_without_clipping() {
 
 // ---- Analog character: the signal path, and the amplifier's rails --------
 
-/// A lit spot and nothing moving: the frame the tests that measure a picture
-/// start from — the seed whole on the monitor, and no loop to move it.
+/// A lit spot and nothing moving: the seed whole on the monitor, and no loop
+/// to move it.
 fn still_spot(h: &mut Harness) -> Image {
     h.step(&Single {
         seed: 1.0,
@@ -1490,8 +1480,8 @@ fn an_overdriven_loop_settles_on_the_rail_instead_of_running_away() {
     // knee is at half of twice display white, so the bend itself happens
     // above anything the glass shows — but what the bank holds comes back
     // round, so driving the loop far past white and then turning the gain
-    // right down brings the stored level into view. On the rail it is 2.0
-    // however hard it was driven; without one it is whatever the gain
+    // right down brings the stored level into view. On the rail it settles
+    // under 2.0 however hard it was driven; without one it is whatever the gain
     // compounded to, which is off the top of the scale.
     let Some(mut h) = square() else { return };
     let at = h.spot_uv();
@@ -1543,17 +1533,16 @@ fn an_overdriven_loop_settles_on_the_rail_instead_of_running_away() {
 
 // ---- External inputs: what the switcher has that the graph did not make --
 
-/// Opens a graph's own inputs and puts a frame of each on its layer. The
-/// shipped patterns are still, so one delivery is the whole of it; a moving
+/// Opens a graph's own input and puts a frame of it on the seed's layer. A
+/// pattern is still, so one delivery is the whole of it; a moving
 /// source would want this every step, as the app does.
 fn feed_seed(h: &mut Harness, params: &Params) {
     {
         let frame = match &params.input {
             // A capture device is real hardware this suite cannot demand —
-            // the webcam preset names /dev/video0. Its layer gets a
-            // stand-in of the scene such a preset expects, a bright subject
-            // on a dark backdrop, written deliberately here rather than
-            // decoded; the capture path itself is input.rs's to test.
+            // the instrument names /dev/video0. Its layer gets a stand-in,
+            // written deliberately here rather than decoded; the capture path
+            // itself is input.rs's to test.
             Input::Capture { .. } => {
                 quartered_frame(h.feedback.size(), [[200; 3], [30; 3], [200; 3], [30; 3]])
             }
@@ -1634,10 +1623,9 @@ fn seed_on_a_monitor() -> Params {
 /// The monitor [`seed_on_a_monitor`] lights.
 const SEEDED: usize = 2;
 
-/// The switcher chain set to hand the whole seed to monitor 3, which is the
-/// one monitor it can reach: on this rig the seed enters at switcher D and
-/// climbs into structure B, and structure A only ever sees light that has
-/// already been round B's loop.
+/// The switcher chain set to hand the whole seed to monitor 3: on this rig the
+/// seed enters at switcher D and climbs into structure B, and structure A only
+/// ever sees light that has already been round B's loop.
 fn seeding(p: &mut Params) {
     p.rig.selects[SEEDED] = Select::Program;
     p.rig.switchers = [0.0, 1.0, 1.0, 1.0];
@@ -1655,8 +1643,8 @@ fn the_seed_shows_on_the_monitor_the_switcher_sends_it_to() {
     let Some(mut h) = graph_harness((SIZE, SIZE), (SIZE, SIZE), &p) else {
         return;
     };
-    // Four different quarters, so this is the one test that would notice an
-    // upload that arrived flipped or transposed — and not grey, so a channel
+    // Four different quarters, so an upload that arrived flipped or
+    // transposed shows — and not grey, so a channel
     // swap between the CPU frame, the half-float conversion and the layer
     // cannot pass either.
     let quarters = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0]];
@@ -1700,8 +1688,8 @@ fn the_seed_layer_is_current_however_the_ring_turns() {
 fn the_seed_layer_sits_between_the_ring_and_the_lines() {
     // The arithmetic that puts the seed past both slabs of every monitor and
     // before the delay lines: a layer index short by one lands it on a
-    // monitor of a slab, and one long on a line, which only a graph with
-    // reach has. Eight steps turn the ring and every line.
+    // monitor of a slab, and one long on a line. Eight steps turn the ring and
+    // every line.
     let mut p = seed_on_a_monitor();
     p.reach = 3;
     let Some(mut h) = graph_harness((SIZE, SIZE), (SIZE, SIZE), &p) else {
@@ -1766,17 +1754,14 @@ fn the_switcher_mixes_the_seed_with_a_camera_on_one_monitor() {
 #[test]
 fn the_seed_arrives_whole_however_the_cameras_are_set() {
     // There is no camera between the switcher and an input, so nothing a
-    // camera does can reach one. The camera here is loaded with every stage
-    // that could leak — pulled back by two, scattering, smearing, graining,
-    // keyed above the picture and down to a tenth of the light — and *is* in
-    // the monitor's pass, routed at a weight low enough to leave the input's
-    // levels alone on the first step, so this is a graph where the stages
-    // are live rather than one where they were filtered out. The input must
-    // arrive framed edge to edge, at full level, quarters still meeting at a
-    // hard edge.
+    // camera does can reach one. The camera here is pulled back by two and down
+    // to a tenth of the light, and *is* in the monitor's pass, routed at a
+    // weight low enough to leave the input's levels alone on the first step,
+    // so this is a graph where the stages are live rather than one where they
+    // were filtered out. The input must arrive framed edge to edge, at full
+    // level, quarters still meeting at a hard edge.
     let mut p = seed_on_a_monitor();
-    // A fiftieth of camera 3 in the same pass, which is where every stage a
-    // camera has is live.
+    // A fiftieth of camera 3 in the same pass.
     const SEED_SHARE: f32 = 0.98;
     p.rig.switchers = [0.0, 1.0, 1.0, SEED_SHARE];
     p.cameras[2].look = one_hot(SEEDED);
@@ -1944,7 +1929,7 @@ fn the_chroma_key_cuts_a_blue_screen_where_the_luma_key_cuts_the_dark() {
     }
 }
 
-/// Upper A on switcher A's program, and both of structure A's cameras
+/// Upper A on switcher A's program, and both of switcher A's cameras
 /// watching the seed's monitor through gains that tell them apart: camera A
 /// hands on red and camera B green.
 fn loops_over_the_seed() -> Params {
@@ -2298,8 +2283,7 @@ fn a_delay_unit_hands_on_the_picture_its_camera_took_that_many_passes_ago() {
     // what arrives. The camera zooms and dims so that a frame held for the
     // delay and a frame sent round the camera that many more times come out
     // far apart. The reach is the full thirty frames so that every line is
-    // the longest one: the short delays then read from its middle, and the
-    // longest the picture this pass records over.
+    // the longest one: the short delays then read from its middle.
     let flash = |delay: u32| {
         let mut p = blank();
         p.rig.delays[0] = delay;
@@ -2358,8 +2342,8 @@ fn one_camera_arrives_late_through_one_crosspoint_and_on_time_through_another() 
     // A delay "used on one of the monitors and not the other for the same
     // camera output", as the original was built to: a one-pass flash on
     // monitor 3, and camera A on it drawing to monitor 1 direct and to
-    // monitor 2 through switcher A, its unit two frames deep and in on
-    // switcher A's In1 alone. Monitor 1 lights on pass 1 and monitor 2 on
+    // monitor 2 through switcher A, its unit two frames deep and taken
+    // out of the direct feed. Monitor 1 lights on pass 1 and monitor 2 on
     // pass 3, and neither on any other.
     let delay = 2;
     let mut p = blank();
@@ -2713,7 +2697,7 @@ fn sharpness_steepens_a_step_both_ways_and_reaches_one_texel() {
     // Probed a quarter of the way in, off the other step: on the centre
     // lines a mask with one arm missing still steepens both ways, since
     // every texel there straddles both steps. The number is exact — each
-    // side of a step moves by a quarter of it per arm that crosses, and
+    // side of a step moves by sharpness / 4 of it per arm that crosses, and
     // one arm does — so a mask at half strength cannot pass either.
     let corner = [0.25, 0.25];
     for horizontal in [true, false] {
@@ -3076,7 +3060,7 @@ fn a_monitor_is_seen_where_it_stands_behind_the_glass() {
     // spot is seen higher by its height; the lower, turned a quarter and
     // lowered, turns the spot to above its centre and takes it down with
     // it. The camera turns what it sees, stand and all, so a quarter turn of
-    // the shaft puts the raised spot left of centre, not above it. Structure
+    // the shaft puts the raise to the left, not up. Structure
     // A's monitors stand elsewhere, and move nothing camera A sees of B's.
     let cases = [
         (SEEDED, 0.0, false, 0.0, [SPOT[0], 0.125]),

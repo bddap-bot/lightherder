@@ -8,8 +8,8 @@ Delete code comments; keep only a why the code cannot show.
 
 Every landing, including prose and tests, has two deployment requirements:
 
-1. The installed TV binary has the same SHA-256 as `cargo build --release` of
-   `main` HEAD. Configure its destination as described by
+1. The installed TV binary has the same SHA-256 as the release build
+   `scripts/landing` makes of `main` HEAD. Configure its destination as described by
    [scripts/landing](scripts/landing). `scripts/landing deploy` installs by rename
    swap without launching; the TV picks it up on its next start.
 2. The `pages` workflow succeeds on that commit. Report a failure before retrying.

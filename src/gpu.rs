@@ -5,8 +5,7 @@
 //! how they get a GPU — so the choosing of an adapter and the asking for a
 //! device is written here rather than twice.
 
-/// A GPU, opened. `instance` is kept because surfaces are created from it and
-/// a surface may not outlive it.
+/// A GPU, opened. `instance` is kept because surfaces are created from it.
 ///
 /// `Clone` because every field is a reference-counted handle: a clone is
 /// another name for the same device rather than a second one, which is what
@@ -23,8 +22,8 @@ impl Gpu {
     /// `display` is the platform connection any surface will be created
     /// against — winit's `OwnedDisplayHandle` when a window is coming, `None`
     /// off screen. It is asked for here rather than at `create_surface`
-    /// because GLES on Wayland needs it before any surface exists, and
-    /// wgpu forbids handing `create_surface` a different one afterwards.
+    /// because wgpu forbids handing `create_surface` a different one
+    /// afterwards.
     ///
     /// No `compatible_surface`: the adapter is chosen before the window
     /// exists, which is what lets the browser — where nothing may block —

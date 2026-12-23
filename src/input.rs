@@ -24,7 +24,7 @@
 
 use std::fmt;
 
-/// What plays a file or a capture: one type per host, both with
+/// What plays a capture: one type per host, both with
 /// `async fn open(&Input, size) -> Result<(Feed, Vec<u8>), String>` — the
 /// feed and its first frame — and `fn next(&mut self, &mut Vec<u8>) -> Next`,
 /// and each letting its source go on drop.
@@ -37,8 +37,8 @@ use video::Feed;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Input {
     /// Drawn here, once. Still on purpose: motion in this instrument is the
-    /// camera's job, and a still layer is uploaded once instead of twice a
-    /// frame forever.
+    /// camera's job, and a still layer is uploaded once instead of every
+    /// pass.
     Pattern(Pattern),
     /// A live device: `format` is ffmpeg's `-f` and `device` its `-i`, so
     /// `v4l2` + `/dev/video0` is a webcam, `x11grab` + `:0.0` a screen, and
@@ -49,7 +49,7 @@ pub enum Input {
 /// The patterns that are drawn rather than decoded. One of them, because one
 /// is what drawing earns over `lavfi`: exact levels a test can assert without
 /// pinning an ffmpeg version. Geometry has no such claim — a grid or a
-/// timecode is `{ format = "lavfi", device = "testsrc2" }` and always was.
+/// timecode is `lavfi:testsrc2`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pattern {
     /// Eight vertical bars at 75%: white, yellow, cyan, green, magenta, red,
@@ -90,8 +90,8 @@ impl std::str::FromStr for Input {
     }
 }
 
-/// A running input: the frame its layer is showing, and — for the two kinds
-/// that play — the feed still sending them.
+/// A running input: the frame its layer is showing, and — for a capture —
+/// the feed still sending them.
 ///
 /// A pattern is drawn once and never refilled, which is the state a feed
 /// reaches the moment it ends: a frame in hand that nothing will replace. So
@@ -247,8 +247,6 @@ mod ffmpeg {
             input: &Input,
             size: (u32, u32),
         ) -> Result<(Feed, Vec<u8>), String> {
-            // What ffmpeg is told to open is the whole of what the kinds differ
-            // by.
             let source = match input {
                 Input::Capture { format, device } => capture_args(format, device),
                 Input::Pattern(_) => unreachable!("a pattern is drawn, never played"),
@@ -360,12 +358,12 @@ mod ffmpeg {
 
     /// The ffmpeg command line around `source`, which is the input-side options
     /// naming what to open — everything up to and including `-i` and its
-    /// argument, built by the [`Feed::open`] arm that knows which kind it is.
+    /// argument.
     ///
-    /// Every piece not in `source` is chosen here rather than taken from the
-    /// config: a config supplies a path, a format name and a device name, and
-    /// each of those lands as the argument of an option, which ffmpeg reads
-    /// positionally — so nothing a file can say becomes a flag.
+    /// Every piece not in `source` is chosen here: `--seed` supplies a format
+    /// name and a device name, and each of those lands as the argument of an
+    /// option, which ffmpeg reads positionally — so nothing it can say becomes
+    /// a flag.
     pub(super) fn argv(source: Vec<String>, size: (u32, u32)) -> Vec<String> {
         let (width, height) = size;
         let mut argv: Vec<String> = ["-nostdin", "-loglevel", "error"]
@@ -671,10 +669,8 @@ mod tests {
 
     #[test]
     fn a_pattern_is_opaque_at_any_size_it_is_asked_for() {
-        // Sizes a monitor is not, down to one texel: the arithmetic that
-        // picks a bar divides by the width, so the degenerate frames are
-        // where an off-by-one would land, and a layer with a transparent
-        // texel is one the cameras would read as black.
+        // Down to one texel: the arithmetic that picks a bar divides by the
+        // width, so the degenerate frames are where an off-by-one would land.
         for size in [(64, 64), (16, 9), (1, 1)] {
             let pixels = draw(Pattern::Bars, size);
             assert!(
@@ -804,8 +800,7 @@ mod tests {
         // A generator with an end to it, which nothing else here has: the
         // reader hits EOF, and what is left has to be a still holding the
         // last frame rather than an ffmpeg nobody waits for until the process
-        // exits — a defunct child per ended input, for the whole run. Red, so
-        // the frame it keeps can be told from an empty buffer.
+        // exits — a defunct child per ended input, for the whole run.
         let mut source = open(
             &Input::Capture {
                 format: "lavfi".into(),

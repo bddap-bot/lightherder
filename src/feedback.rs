@@ -239,7 +239,7 @@ impl Shape {
 }
 
 /// One edge of a pass: what the light came through, the source layer, and
-/// the share of it the glass passes.
+/// its share.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Edge {
     through: Through,
@@ -309,7 +309,7 @@ enum Through {
     Seed,
 }
 
-/// One flattened edge of the graph, flipped in `shaders/feedback.wgsl`.
+/// One flattened edge of the graph, restated in `shaders/feedback.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Tap {
@@ -317,7 +317,7 @@ struct Tap {
     /// 16-byte stride a uniform array demands; there is no missing term.
     row0: [f32; 4],
     row1: [f32; 4],
-    /// rgb: splitter weight x camera gain, per channel. a: the source layer
+    /// rgb: the edge's share x camera gain, per channel. a: the source layer
     /// index.
     weight: [f32; 4],
 }
@@ -333,7 +333,7 @@ impl Tap {
     }
 }
 
-/// One switcher on a monitor's chain, flipped in `shaders/feedback.wgsl`.
+/// One switcher on a monitor's chain, restated in `shaders/feedback.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Stage {
@@ -363,7 +363,7 @@ impl Stage {
     }
 }
 
-/// Per-pass uniforms, flipped by hand in `shaders/feedback.wgsl`, which
+/// Per-pass uniforms, restated by hand in `shaders/feedback.wgsl`, which
 /// documents what each lane carries. The sizes are held together by
 /// `min_binding_size` below.
 #[repr(C)]
@@ -372,7 +372,7 @@ struct Uniforms {
     /// Columns, each padded to 16 bytes: that is what a WGSL `mat3x3<f32>`
     /// is, and it is column-major where [`Colour::chroma_matrix`] is not.
     chroma: [[f32; 4]; 3],
-    /// x: brightness. y: contrast. zw: padding.
+    /// x: brightness. y: contrast. z: [`HEADROOM`]. w: padding.
     levels: [f32; 4],
     /// x: how many taps land on the program before any switcher runs — every
     /// tap, on a pass with none. y: this monitor's own layer, for the present
@@ -418,10 +418,10 @@ pub struct Feedback {
     frame: u64,
     uniforms: wgpu::Buffer,
     /// One frame in the bank's format, reused by every
-    /// [`Feedback::write_input`]. An external input hands over a frame every
+    /// [`Feedback::write_seed`]. An external input hands over a frame every
     /// frame it has one, so at 1920x1080 allocating this rather than keeping
-    /// it would be sixteen megabytes a frame per input. Grown on first use
-    /// and never again — a graph with no inputs never grows it at all.
+    /// it would be sixteen megabytes a frame. Grown on first use and never
+    /// again.
     scratch: Vec<u16>,
     layout: wgpu::BindGroupLayout,
     shader: wgpu::ShaderModule,
@@ -431,8 +431,8 @@ pub struct Feedback {
 
 impl Feedback {
     /// Sized for `params`, which is the graph it will be stepped with: the
-    /// two counts are baked into the textures here, so taking them from the
-    /// graph itself is the only way they cannot be swapped or drift.
+    /// bank's shape is baked into the textures here, so taking it from the
+    /// graph itself is the only way it cannot drift.
     pub fn new(device: &wgpu::Device, width: u32, height: u32, params: &Params) -> Feedback {
         assert!(width > 0 && height > 0, "monitors must have a size");
         let shape = Shape::of(params);
@@ -524,16 +524,13 @@ impl Feedback {
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
-                        // One buffer, one slot per monitor: the offset picks
-                        // the monitor.
                         has_dynamic_offset: true,
                         // Checked against the size the shader declares, at
                         // pipeline creation — but only in one direction:
                         // wgpu rejects a binding SMALLER than the shader
                         // wants, so this catches a member added to the WGSL
                         // and forgotten here. The other way round is on the
-                        // reviewer, and is why every lane above is named on
-                        // both sides.
+                        // reviewer.
                         min_binding_size: wgpu::BufferSize::new(
                             std::mem::size_of::<Uniforms>() as u64
                         ),
@@ -753,7 +750,7 @@ impl Feedback {
     }
 
     /// One trip round every loop at once: each camera reads the monitors as
-    /// they stand, and every monitor is redrawn from its taps — the
+    /// they stand, and every monitor due a frame is redrawn from its taps — the
     /// simultaneous capture a rig of real cameras performs. Self-contained,
     /// so no caller threads an encoder — and so no caller can batch two
     /// steps behind one write of the uniform buffer.
@@ -763,12 +760,12 @@ impl Feedback {
             self.shape,
             "the bank's shape is baked in at creation"
         );
-        // Everything the tap flattening assumes — the counts, the splitter
-        // weights, every knob inside its rails — re-asserted here, so a
-        // Params a knob has poisoned fails loudly instead of feeding a NaN
-        // into a loop it can never leave. One compare per value the graph
-        // holds, and no allocation on the success path, which is what makes
-        // it affordable every frame.
+        // Everything the tap flattening assumes — the splitter weights, every
+        // knob inside its rails — re-asserted here, so a Params a knob has
+        // poisoned fails loudly instead of feeding a NaN into a loop it can
+        // never leave. One compare per value the graph holds, and no
+        // allocation on the success path, which is what makes it affordable
+        // every frame.
         if let Err(why) = crate::config::validate(params) {
             panic!("unvalidated params reached the GPU: {why}");
         }
@@ -969,8 +966,7 @@ fn half_table() -> &'static [u16; 256] {
 /// whole domain of an 8-bit channel. Every value `v/255` above zero lands
 /// between 2^-8 and 2^0, well inside the exponents binary16 keeps normal, so
 /// there is no subnormal or overflow case here to get wrong. Ties round up
-/// rather than to even: a half step of the coarsest value in range is 1/2048,
-/// two orders below anything the loop's arithmetic distinguishes.
+/// rather than to even.
 fn half_bits(x: f32) -> u16 {
     debug_assert!((0.0..=1.0).contains(&x), "{x} is outside an 8-bit channel");
     if x == 0.0 {
@@ -994,9 +990,7 @@ fn half_bits(x: f32) -> u16 {
 /// camera sees a monitor, and the switcher hands the seed on whole.
 fn to_half(rgba8: &[u8], halves: &mut Vec<u16>) {
     // No transfer curve on the way in. The bank holds whatever a monitor is
-    // displaying, in the same convention as the rest of the instrument: the
-    // phosphor gamma is a knob on the front panel, applied on the way out of
-    // a pass, not an encoding this stage is entitled to undo.
+    // displaying, in the same convention as the rest of the instrument.
     let table = half_table();
     halves.clear();
     halves.extend(

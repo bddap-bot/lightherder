@@ -14,14 +14,14 @@ use crate::params::Params;
 /// numbers keep meaning the same thing throughout. It is not part of a graph
 /// either: every position in this instrument is in screen units and every
 /// weight is a ratio, so the size changes how much detail the loop carries
-/// and nothing about what it does — which makes it a property of the machine
-/// it is deployed on rather than of the piece being played.
+/// and how far the delays and shutters reach — which makes it a property of
+/// the machine it is deployed on rather than of the piece being played.
 pub const DEFAULT_RESOLUTION: (u32, u32) = (1920, 1080);
 
 /// The largest monitor accepted, per side. Not the same cap as
 /// [`crate::feedback::bank_fits`], which bounds the bank in bytes and so
 /// catches many layers of a merely large monitor: this one is the side of a
-/// texture, where every GPU worth deploying on stops at 8192 and a request
+/// texture, where the device is opened with a limit of 8192 and a request
 /// past it is a validation error inside wgpu rather than a line here.
 pub const MAX_RESOLUTION: u32 = 7680;
 
@@ -107,8 +107,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, String> {
             "--bench" => mode(&mut cli.mode, Mode::Bench)?,
             "--help" | "-h" => mode(&mut cli.mode, Mode::Usage)?,
             // Both spellings, because a flag with a value is written with a
-            // space as often as with an equals, and the one a parser refuses
-            // lands as a second graph rather than as an error about sizes.
+            // space as often as with an equals.
             "--resolution" => {
                 let value = args
                     .next()
@@ -204,12 +203,12 @@ mod tests {
     }
 
     #[test]
-    fn a_second_run_is_refused_the_same_way_a_second_graph_is() {
+    fn a_second_run_is_refused() {
         // Last-flag-wins here would answer a typo by doing one of the two
-        // things silently, which is the case the graphs are refused for.
+        // things silently.
         let why = parse_argv(&["--bench", "--help"]).unwrap_err();
         assert!(why.contains("Bench") && why.contains("Usage"), "{why}");
-        // Once each is not two: repeating one flag is not a second run.
+        // `--windowed` names no run, so repeating it is not a second one.
         assert_eq!(
             parse_argv(&["--windowed", "--windowed"]).unwrap().mode,
             Mode::Play

@@ -29,9 +29,7 @@ pub mod web;
 /// also brings up a GL context per instance purely to enumerate adapters.
 pub const BACKENDS: wgpu::Backends = wgpu::Backends::PRIMARY;
 
-/// Every pass here draws one full-screen triangle over a bound texture, so
-/// they differ only in fragment entry point, target format, and — for the
-/// overlay, which composites rather than replaces — blend state.
+/// Every pass here draws one full-screen triangle.
 pub(crate) fn fullscreen_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,

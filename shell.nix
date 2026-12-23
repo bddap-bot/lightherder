@@ -45,8 +45,7 @@ pkgs.mkShell {
     rustfmt
     # test-map.json's web/** rule lints web/build.sh with this.
     shellcheck
-    # An external input that is a file or a device is an ffmpeg reading it,
-    # and two of the tests run one.
+    # An external input that is a file or a device is an ffmpeg reading it.
     ffmpeg
     # wasm32 has no system linker to fall back on.
     lld

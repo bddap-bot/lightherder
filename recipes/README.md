@@ -45,13 +45,13 @@ reads, and the instrument takes the same spelling as `--seed FORMAT:NAME`.
 
 - **slide** decides whether the copies walk inward (a nautilus) or outward (an
   annulus). It is the sensitive one: `0.966` and `1.028` are opposite scenes, and
-  everything worth playing lives inside a couple of percent of `1.000`.
+  everything worth playing lives within four percent of `1.000`.
 - **rotation** decides how far apart consecutive copies land. Under a degree a pass
   the trail is a smear; a fifth of a radian and it is a chain of legible crescents;
   at `2π/n` exactly it closes into an `n`-fold rosette.
 - the **switcher** decides how long the trail is. Run hard toward its own camera the
   loop keeps almost everything and the arm runs for fifty copies; a tenth of the way
-  back and it is a dozen. It is also the only way light gets in, so a switcher run
+  back and it is a dozen. It is also the only way the seed gets in, so a switcher run
   all the way to its camera makes a loop that fades to black.
 
 **Saturation, not brightness.** Each camera's gain is a per-channel loss — A's blue
@@ -142,7 +142,7 @@ One spiral arm sweeping across the frame, about ten nested copies, the colour ru
 **Recipe** (from ■):
 
 ```
-as dense-orange-spiral, with a coloured seed, and then
+as dense-orange-spiral to rotary 5 at two-thirds, with a coloured seed, and then
 rotary 1 -0.04 throw     slide 0.973
 rotary 2 +0.18 throw     rotation +0.283 rad
 M3
@@ -251,8 +251,7 @@ rotary 5 to the top
 fader 8  -0.95 throw
 rotary 5 to two-thirds
 rotary 1 +0.04 throw     slide 1.028 — above one, so the copies blow OUTWARD and leave the
-                         middle empty. This is the only lever that turns a spiral into a
-                         ring
+                         middle empty
 rotary 2 +0.20 throw     rotation +0.314 rad
 M3
 fader 2  +0.50 throw     saturation 1.50
@@ -270,7 +269,7 @@ mon 3/5: hue +0.000  sat 1.500  bright +0.000  contrast 1.000  temp +0.0  sharp 
 ```
 
 **Reproduced.** The comma-shaped copies and the black middle are the outward zoom; the
-magenta is the seed's, since nothing on this rig invents a hue.
+magenta is the seed's.
 
 ## crossed-lattice — spirals made of spirals
 
@@ -391,13 +390,6 @@ and ours carry one. Three things stood between them, and only one is technique:
   crossed into each other evolved identically and Insanity Mode came out a
   mirror. Fixed: each structure's camera is framed on its own shaft, camera 3
   riding camera A's, as the schematic draws them. **#75**
-
-Three more found on the way, none of them the reason a scene missed: the playable
-band of every continuous knob is a few MIDI codes wide against a travel nobody can
-use (**#73**); the delay units reach two frames, hardcoded, where the bank affords
-more than twenty at the default resolution and the original dials up to thirty; and
-the schematics wire a direct loop between camera 3 and the rotating monitor that
-this rig can only close the long way round (**#72**).
 
 ## The harness
 

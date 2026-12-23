@@ -50,7 +50,7 @@ pub struct Capture {
     readback: wgpu::Buffer,
     size: (u32, u32),
     /// Bytes per row of `readback`, which is `4 * width` rounded up to
-    /// [`ROW_ALIGN`] and so is not the row ffmpeg is given.
+    /// [`ROW_ALIGN`] and so can be longer than the row ffmpeg is given.
     row: u32,
     /// The last frame read back, packed as ffmpeg takes it.
     frame: Vec<u8>,

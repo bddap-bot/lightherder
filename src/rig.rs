@@ -197,7 +197,7 @@ impl Key {
 }
 
 /// The luma key switcher D keys the seed over camera 3 with as the rig
-/// starts: passing from mid-grey up and cutting to nothing a little below
+/// starts: passing from 0.35 up and cutting to nothing a little below
 /// it, which is a lit subject against an unlit room — what a camera pointed
 /// at a couch faces.
 const SEED_KEY: Key = Key {
@@ -218,7 +218,7 @@ pub enum Switcher {
 
 impl Switcher {
     /// In1 is a camera's cable on every switcher, and only In2 carries
-    /// another's program: the rig chains its M/Es one deep through In2, so
+    /// another's program: the rig chains its M/Es through In2, so
     /// a monitor's switchers are a single chain.
     const fn inputs(self) -> (Cable, Wire) {
         match self {
@@ -414,7 +414,7 @@ fn glass(cam: Cam, screen: Screen) -> f32 {
 
 impl Rig {
     /// Every switcher at In2 and every monitor on its program: the routing
-    /// that hands the seed the length of the chain with no loop closed. Every
+    /// that hands the seed the length of the chain. Every
     /// insertion point takes the delayed output, so a delay dialled in
     /// reaches everywhere its camera goes until one is taken out.
     pub const IDENTITY: Rig = Rig {
@@ -561,7 +561,7 @@ impl Rig {
     /// The switcher's source reversal, and its momentary cut: In1 and In2
     /// trade places, which is the crossfade run to the other end of its
     /// travel. Its own inverse, so a cut held and let go leaves the rig
-    /// exactly where it found it.
+    /// where it found it.
     pub fn flip(&mut self, switcher: usize) {
         self.switchers[switcher] = 1.0 - self.switchers[switcher];
     }

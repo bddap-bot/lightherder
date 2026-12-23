@@ -1,6 +1,6 @@
-//! The lit half of the control surface: the Solo buttons of the focused
-//! camera and the focused monitor, and the button holding any latched mode,
-//! so the panel says where each hand's knobs are and what is on without
+//! The lit half of the control surface: the select buttons of the
+//! focused camera, monitor and switcher, and the button holding any latched
+//! mode, so the panel says where each hand's knobs are and what is on without
 //! anyone reading the log line.
 //!
 //! A nanoKONTROL2 leaves the factory with **LED Mode: Internal** — a button
@@ -281,13 +281,13 @@ impl<W: Write> Panel<W> {
     fn light_up(&mut self, channel: u8, restore: Option<Scene>, took: Result<(), String>) {
         match took {
             Ok(()) => log::info!(
-                "surface: its lights are the instrument's — the Solo buttons of the \
-                 focused camera and monitor, any latched mode, and every other \
+                "surface: its lights are the instrument's — the select buttons of the \
+                 focused camera, monitor and switcher, any latched mode, and every other \
                  button while it is held"
             ),
             Err(why) => log::warn!(
-                "surface: {why}; its LED Mode is still Internal, so its buttons light \
-                 themselves and only their own presses. The instrument plays as before."
+                "surface: {why}; its buttons may light only themselves. The instrument \
+                 plays as before."
             ),
         }
         self.stage = Stage::Lighting { channel, restore };
@@ -532,8 +532,7 @@ impl Wire {
     }
 
     /// Answer the handshake as a nanoKONTROL2 on `channel` whose LED Mode is
-    /// already External — the one path that writes no scene, so what follows
-    /// on the wire is the blanking pass and then lamps and nothing else.
+    /// already External, so no scene is written on the way in.
     pub(crate) fn handshake(&mut self, channel: u8, mut say: impl FnMut(Vec<u8>)) {
         assert_eq!(self.read(INQUIRY.len()), INQUIRY);
         say(inquiry_reply(channel));
@@ -544,7 +543,7 @@ impl Wire {
     /// Read until the panel the instrument has put on the wire is exactly
     /// `want`, and say whether it got there.
     ///
-    /// Everything past the handshake is a control change and nothing else,
+    /// Everything between the handshake and the letting go is a control change,
     /// which is what makes three bytes a message here — asserted rather than
     /// assumed, because a stream that had slipped by a byte would otherwise
     /// be read as lamps at control numbers no button has.
@@ -611,9 +610,8 @@ mod tests {
 
     #[test]
     fn every_byte_taken_on_faith_is_written_out_again_from_korg_s_own_table() {
-        // The one test here whose expectations come from outside this file.
-        // Everything else builds its own out of these same names — a device
-        // stand-in that packs a scene with `dump` and reads it back with
+        // Most of the tests here build their own out of these same names — a
+        // device stand-in that packs a scene with `dump` and reads it back with
         // `scene_in` agrees with any offset at all, including a wrong one —
         // so this is what a transcription error fails against rather than
         // being carried through by. Every number below is off Korg's
@@ -741,8 +739,8 @@ mod tests {
         // answered: neither is a surface whose scene may be rewritten.
         assert_eq!(channel_of(&reply(KORG, [0x14, 0x01])), None);
         assert_eq!(channel_of(&reply(0x41, NANO_KONTROL2)), None);
-        // A request is not a reply — they differ in one byte, byte 4 — so a
-        // device that echoes what it is sent does not identify itself.
+        // A request is not a reply, so a device that echoes what it is sent
+        // does not identify itself.
         assert_eq!(channel_of(&INQUIRY), None);
         assert_eq!(channel_of(&[]), None);
     }
@@ -821,10 +819,10 @@ mod tests {
             self.wire.read(n)
         }
 
-        /// Let go, and assert that `tail` is the whole of what follows. Every
-        /// test ends here rather than on a `read`, so a write the instrument
-        /// had no business making cannot hide past the end of the last
-        /// assertion — a flash commit, a second scene, a stray lamp.
+        /// Let go, and assert that `tail` is the whole of what follows, so a
+        /// write the instrument had no business making cannot hide past the
+        /// end of the last assertion — a flash commit, a second scene, a stray
+        /// lamp.
         fn done(mut self, tail: &[u8]) {
             self.plugged().quit();
             self.panel = None;
@@ -907,8 +905,8 @@ mod tests {
 
     #[test]
     fn a_surface_already_in_external_mode_is_not_written_a_scene_to_get_there() {
-        // Nothing to change, so nothing goes out to change it — the
-        // handshake asserts that by reading the blanking pass next.
+        // Nothing to change, so nothing goes out to change it — reading the
+        // blanking pass next asserts that.
         let mut device = Device::new();
         device.handshake(0, EXTERNAL);
         device.blanked(0);

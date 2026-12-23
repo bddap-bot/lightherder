@@ -1,7 +1,5 @@
-// The controls overlay's blit: the panel image, already drawn on the CPU,
-// alpha-blended into whatever viewport the present pass points at. Its own
-// tiny module rather than a corner of feedback.wgsl because it binds one
-// plain texture where the feedback passes bind the bank.
+// The controls overlay. Its own module rather than a corner of
+// feedback.wgsl because it binds none of the bank.
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,

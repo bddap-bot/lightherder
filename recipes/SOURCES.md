@@ -6,7 +6,7 @@ taken from the platform poster frame the video is published with — Vimeo's oEm
 `i.ytimg.com/vi/<id>/maxresdefault.jpg`. No progressive MP4 was reachable: Vimeo's
 player config endpoint answers 403 without a browser session. So these are real
 frames the artist published, not seeks into a downloaded file, and no timestamp
-applies to any of them. They are downscaled to 1600px on the long side.
+applies to any of them.
 
 | slug | video | post |
 | --- | --- | --- |
@@ -21,6 +21,3 @@ applies to any of them. They are downscaled to 1600px on the long side.
 
 The rig itself: <https://www.thelightherder.com/>, and the schematics at
 <https://www.thelightherder.com/2021/01/dual-loop-dual-switcher-wiring-diagram.html>.
-
-The lines quoted in `README.md` here are the artist's own, from those pages and from
-the Vimeo descriptions of those videos.
