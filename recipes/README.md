@@ -163,8 +163,7 @@ mon 3/5: hue +0.079  sat 1.400  bright +0.000  contrast 1.000  temp +0.0  sharp 
 ```
 
 **Reproduced.** Hue is a phase here, so it turns chroma that is already there and does
-nothing to a grey: the ramp only appears once the seed carries colour. That is the
-whole recipe.
+nothing to a grey.
 
 ## radial-rosette
 
